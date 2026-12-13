@@ -263,7 +263,24 @@ const enemyPortraitFiles=Object.freeze({
  "江東末陣主將-4": "enemy/captain",
  "三分歸晉主將-2": "enemy/general"
 });
+const enemyNamedV003=Object.freeze({
+ "張梁": "zhang-liang",
+ "華雄": "hua-xiong",
+ "董卓": "dong-zhuo",
+ "麴義": "qu-yi",
+ "袁紹": "yuan-shao",
+ "顏良": "yan-liang",
+ "文醜": "wen-chou",
+ "張繡": "zhang-xiu",
+ "賈詡": "jia-xu",
+ "荀攸": "xun-you"
+});
 function enemyPortrait(u){
+ const key=enemyNamedV003[u.name];
+ if(typeof key==='string'){
+   const src='assets/portraits/enemy/'+key+'.webp';
+   return `<img class="heroPixel" src="${src}" alt="${u.name}" onerror="this.onerror=function(){this.replaceWith(document.createTextNode(this.alt))};this.src='assets/portraits/enemy/'+encodeURIComponent(this.alt)+'.webp?v=3'">`;
+ }
  const hero=names.indexOf(u.name);
  if(hero>=0)return portraitImg(hero);
  const file=enemyPortraitFiles[u.name]||enemyPortraitFiles[u.name+'-'+u.type];
