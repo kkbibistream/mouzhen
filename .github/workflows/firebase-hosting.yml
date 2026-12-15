@@ -1,0 +1,60 @@
+name: Mouzhen Firebase Hosting
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: mouzhen-hosting-live
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'kkbibistream/mouzhen' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Stage game and assets only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s index.html
+          test -s assets/ui/cover.webp
+          test ! -L index.html
+          test ! -L assets
+          test -z "$(find assets -type l -print -quit)"
+          mkdir deploy54
+          cp index.html deploy54/
+          cp -R assets deploy54/
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install Firebase CLI on runner
+        run: npm install --global --no-audit --no-fund firebase-tools@15
+      - name: Authenticate via GitHub OIDC
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: mouzhen
+          workload_identity_provider: projects/753913261101/locations/global/workloadIdentityPools/github-mouzhen/providers/github-actions
+          service_account: mouzhen-deploy@mouzhen.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+      - name: Deploy game
+        run: firebase deploy --project mouzhen --only hosting --non-interactive
+      - name: Verify deployed game
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if curl -fsS --max-time 20 "https://mouzhen.web.app/index.html?build=$GITHUB_SHA" -o "$RUNNER_TEMP/game.html" && cmp -s index.html "$RUNNER_TEMP/game.html"; then
+              echo 'Published https://mouzhen.web.app/' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Hosting content does not match this commit. Check the live URL."
+          exit 1
